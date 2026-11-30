@@ -69,11 +69,11 @@ scrape_configs:
         - https://hosting.luanti.ch
         - https://bx.luanti.ch
         - https://monitoring.luanti.ch
-        - https://content.minetest.net
-        - https://forum.minetest.net
-        - https://wiki.minetest.net
-        - https://www.minetest.net
-        - https://servers.minetest.net
+        - https://content.luanti.org
+        - https://forum.luanti.org
+        - https://wiki.luanti.org
+        - https://www.luanti.org
+        - https://servers.luanti.org
       relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
