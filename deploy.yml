@@ -10,18 +10,58 @@
         dest: "{{ compose_directory }}"
         force: yes
         version: master
+      notify: reload nginx
 
     - name: Template docker-compose.yml
       template:
         src: "docker-compose.yml"
         dest: "{{compose_directory}}/docker-compose.yml"
 
+    # rendered into a gitignored directory so the git checkout doesn't reset it
+    # and "changed" only reports real config changes
+    - name: Create prometheus config directory
+      file:
+        path: "{{compose_directory}}/config/prometheus"
+        state: directory
+
     - name: Template prometheus.yml
       template:
         src: "config/prometheus.yml"
-        dest: "{{compose_directory}}/config/prometheus.yml"
+        dest: "{{compose_directory}}/config/prometheus/prometheus.yml"
+      notify: reload prometheus
 
     - name: Create and start services
       shell:
         cmd: "docker compose up -d --build --remove-orphans"
         chdir: "{{ compose_directory }}"
+
+  # handlers run after all tasks, in the order listed here;
+  # a failed validation aborts the play before the reload
+  handlers:
+    - name: Validate prometheus config
+      shell:
+        cmd: >-
+          docker compose exec -T prometheus
+          promtool check config /etc/prometheus/prometheus.yml
+        chdir: "{{ compose_directory }}"
+      listen: reload prometheus
+
+    - name: Reload prometheus
+      shell:
+        cmd: "docker compose kill -s SIGHUP prometheus"
+        chdir: "{{ compose_directory }}"
+      listen: reload prometheus
+
+    - name: Validate nginx config
+      shell:
+        cmd: "docker compose exec -T {{ item }} nginx -t"
+        chdir: "{{ compose_directory }}"
+      loop: [nginx, redirect]
+      listen: reload nginx
+
+    - name: Reload nginx
+      shell:
+        cmd: "docker compose exec -T {{ item }} nginx -s reload"
+        chdir: "{{ compose_directory }}"
+      loop: [nginx, redirect]
+      listen: reload nginx
